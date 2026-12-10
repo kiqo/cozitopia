@@ -11,11 +11,11 @@ from pydantic import BaseModel
 
 from cozitopia_cli.errors import CozitopiaError
 from cozitopia_cli.markdown import image_links, mermaid_asset_name, mermaid_blocks
-from cozitopia_cli.mermaid import render_svgs
+from cozitopia_cli.mermaid import render_diagrams
 from cozitopia_cli.repo import LocalDoc, resolve_image
 from cozitopia_cli.supabase import RETURN_ROWS, UPSERT, checked
 
-SVG_TYPE = "image/svg+xml"
+PNG_TYPE = "image/png"
 
 
 class Asset(BaseModel):
@@ -49,14 +49,14 @@ def photo_assets(doc: LocalDoc) -> list[Asset]:
     ]
 
 
-def mermaid_assets(svgs: Sequence[bytes]) -> list[Asset]:
+def mermaid_assets(diagrams: Sequence[bytes]) -> list[Asset]:
     return [
         Asset(
             name=mermaid_asset_name(index),
-            content_type=SVG_TYPE,
-            data_base64=encode(svg),
+            content_type=PNG_TYPE,
+            data_base64=encode(diagram),
         )
-        for index, svg in enumerate(svgs)
+        for index, diagram in enumerate(diagrams)
     ]
 
 
@@ -64,14 +64,14 @@ async def prepare_docs(
     docs: Sequence[LocalDoc], command: Sequence[str] | None = None
 ) -> list[PreparedDoc]:
     blocks = [mermaid_blocks(doc.body) for doc in docs]
-    svgs = await render_svgs(
+    diagrams = await render_diagrams(
         [block for doc_blocks in blocks for block in doc_blocks], command
     )
     ends = list(accumulate(len(doc_blocks) for doc_blocks in blocks))
     return [
         PreparedDoc(
             doc=doc,
-            assets=mermaid_assets(svgs[end - len(doc_blocks) : end])
+            assets=mermaid_assets(diagrams[end - len(doc_blocks) : end])
             + photo_assets(doc),
         )
         for doc, doc_blocks, end in zip(docs, blocks, ends, strict=True)

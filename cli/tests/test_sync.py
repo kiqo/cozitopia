@@ -20,13 +20,13 @@ async def test_prepare_docs_builds_mermaid_and_photo_assets(
 
     assets = prepared[0].assets
     assert [asset.name for asset in assets] == [
-        "mermaid-0.svg",
-        "mermaid-1.svg",
+        "mermaid-0.png",
+        "mermaid-1.png",
         "../assets/roof.jpg",
     ]
     assert [asset.content_type for asset in assets] == [
-        "image/svg+xml",
-        "image/svg+xml",
+        "image/png",
+        "image/png",
         "image/jpeg",
     ]
     assert base64.b64decode(assets[2].data_base64) == b"jpeg-bytes"

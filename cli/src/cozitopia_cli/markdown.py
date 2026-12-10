@@ -10,7 +10,7 @@ def mermaid_blocks(body: str) -> list[str]:
 
 
 def mermaid_asset_name(index: int) -> str:
-    return f"mermaid-{index}.svg"
+    return f"mermaid-{index}.png"
 
 
 def image_links(body: str) -> list[str]:

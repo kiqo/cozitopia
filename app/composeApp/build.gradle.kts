@@ -87,7 +87,6 @@ kotlin {
                 implementation(libs.navigationevent.compose)
                 implementation(libs.markdown.renderer.m3)
                 implementation(libs.coil.compose)
-                implementation(libs.coil.svg)
             }
         }
         commonTest.dependencies {

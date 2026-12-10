@@ -7,14 +7,16 @@ data class DocContent(val markdown: String, val sources: List<DocSource>)
 object DocMarkdown {
     private const val MERMAID = "mermaid"
     private const val MAX_INDENT = 3
-    private const val SUPERSCRIPT_DIGITS = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079"
+    private const val FOOTNOTE_START = '\uE000'
+    private const val FOOTNOTE_END = '\uE001'
+    val FOOTNOTE_MARKER = Regex("$FOOTNOTE_START(\\d+)$FOOTNOTE_END")
     private val FENCE_OPEN = Regex("^( {0,3})(`{3,}|~{3,})\\s*([^\\s`]*).*$")
     private val DEFINITION = Regex("^ {0,3}\\[\\^([^\\]\\s]+)\\]:\\s?(.*)$")
     private val MARKER = Regex("\\[\\^([^\\]\\s]+)\\]")
 
-    fun mermaidAssetName(index: Int): String = "$MERMAID-$index.svg"
+    fun mermaidAssetName(index: Int): String = "$MERMAID-$index.png"
 
-    fun superscript(number: Int): String = number.toString().map { SUPERSCRIPT_DIGITS[it - '0'] }.joinToString("")
+    fun footnote(number: Int): String = "$FOOTNOTE_START$number$FOOTNOTE_END"
 
     fun prepare(body: String, assetNames: Set<String>): DocContent {
         val blocks = Blocks(assetNames)
@@ -28,7 +30,7 @@ object DocMarkdown {
                 MARKER.replace(line.text) { match ->
                     val label = match.groupValues[1]
                     if (label in blocks.definitions) {
-                        superscript(numbers.getOrPut(label) { numbers.size + 1 })
+                        footnote(numbers.getOrPut(label) { numbers.size + 1 })
                     } else {
                         match.value
                     }

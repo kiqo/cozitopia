@@ -8,7 +8,7 @@ def test_mermaid_blocks_in_file_order(valid_doc_text: str) -> None:
     blocks = mermaid_blocks(body)
 
     assert blocks == ["flowchart TD\n    A --> B\n", "flowchart LR\n    C --> D\n"]
-    assert mermaid_asset_name(1) == "mermaid-1.svg"
+    assert mermaid_asset_name(1) == "mermaid-1.png"
 
 
 def test_image_links_skip_remote_and_duplicates() -> None:

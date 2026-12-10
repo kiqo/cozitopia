@@ -96,7 +96,7 @@ def fake_mermaid_cli(tmp_path: Path) -> list[str]:
         "import sys\n"
         "args = sys.argv[1:]\n"
         "source = open(args[args.index('-i') + 1]).read()\n"
-        "open(args[args.index('-o') + 1], 'w').write(f'<svg>{source}</svg>')\n"
+        "open(args[args.index('-o') + 1], 'w').write(f'<png>{source}</png>')\n"
     )
     return [sys.executable, str(script)]
 

@@ -44,13 +44,7 @@ data class DocComment(
 )
 
 data class DocAsset(val name: String, val contentType: String, val dataBase64: String) {
-    val isSvg: Boolean get() = contentType == SVG_CONTENT_TYPE
-
     fun bytes(): ByteArray = Base64.Mime.decode(dataBase64)
-
-    private companion object {
-        const val SVG_CONTENT_TYPE = "image/svg+xml"
-    }
 }
 
 data class DocDetail(

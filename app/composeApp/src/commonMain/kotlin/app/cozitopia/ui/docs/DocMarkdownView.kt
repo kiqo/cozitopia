@@ -17,12 +17,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import app.cozitopia.domain.DocAsset
 import app.cozitopia.domain.DocSource
-import coil3.ImageLoader
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import coil3.svg.SvgDecoder
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
@@ -37,7 +35,8 @@ fun DocMarkdownView(markdown: String, assets: Map<String, DocAsset>, modifier: M
         colors = docColors(),
         typography = docTypography(small = false),
         modifier = modifier.fillMaxWidth(),
-        imageTransformer = rememberDocAssetImages(assets),
+        imageTransformer = remember(assets) { DocAssetImages(assets) },
+        annotator = FootnoteAnnotator,
     )
 }
 
@@ -83,14 +82,7 @@ private fun docTypography(small: Boolean): MarkdownTypography {
     )
 }
 
-@Composable
-private fun rememberDocAssetImages(assets: Map<String, DocAsset>): ImageTransformer {
-    val context = LocalPlatformContext.current
-    val loader = remember(context) { ImageLoader.Builder(context).components { add(SvgDecoder.Factory()) }.build() }
-    return remember(assets, loader) { DocAssetImages(assets, loader) }
-}
-
-private class DocAssetImages(private val assets: Map<String, DocAsset>, private val loader: ImageLoader) : ImageTransformer {
+private class DocAssetImages(private val assets: Map<String, DocAsset>) : ImageTransformer {
     @Composable
     override fun transform(link: String): ImageData? {
         val asset = assets[link] ?: return null
@@ -99,7 +91,7 @@ private class DocAssetImages(private val assets: Map<String, DocAsset>, private 
         val request = remember(bytes, context) {
             ImageRequest.Builder(context).data(bytes).size(coil3.size.Size.ORIGINAL).build()
         }
-        return ImageData(rememberAsyncImagePainter(request, loader), modifier = Modifier.fillMaxWidth(), contentDescription = null)
+        return ImageData(rememberAsyncImagePainter(request), modifier = Modifier.fillMaxWidth(), contentDescription = null)
     }
 
     @Composable
