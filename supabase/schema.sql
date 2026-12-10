@@ -391,4 +391,152 @@ grant execute on function public.is_member(uuid), public.is_admin(uuid),
     public.accept_invitation(uuid), public.decline_invitation(uuid),
     public.save_tasks(uuid, jsonb) to authenticated;
 
+create table if not exists public.doc_libraries (
+    repo text primary key,
+    home_id uuid not null references public.homes on delete cascade,
+    linked_at timestamptz not null default now()
+);
+
+create table if not exists public.docs (
+    id uuid primary key default gen_random_uuid(),
+    home_id uuid not null references public.homes on delete cascade,
+    number int not null check (number > 0),
+    slug text not null,
+    title text not null,
+    lang text not null,
+    summary text not null,
+    locations text[] not null,
+    tags text[] not null,
+    body text not null,
+    author text not null,
+    created date not null,
+    updated date not null,
+    deleted_at timestamptz,
+    synced_at timestamptz not null default now(),
+    search tsvector generated always as (
+        to_tsvector('simple', title || ' ' || summary || ' ' || body)
+    ) stored,
+    unique (home_id, number)
+);
+
+create table if not exists public.doc_assets (
+    doc_id uuid references public.docs on delete cascade,
+    name text,
+    content_type text not null,
+    data_base64 text not null,
+    primary key (doc_id, name)
+);
+
+create table if not exists public.doc_tags (
+    doc_id uuid references public.docs on delete cascade,
+    tag text check (tag ~ '^[a-z0-9-]{1,32}$'),
+    created_by uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (doc_id, tag)
+);
+
+create table if not exists public.doc_comments (
+    id uuid primary key default gen_random_uuid(),
+    doc_id uuid not null references public.docs on delete cascade,
+    author_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+    body text not null check (char_length(body) between 1 and 2000),
+    status text not null default 'OPEN' check (status in ('OPEN', 'RESOLVED')),
+    created_at timestamptz not null default now(),
+    resolved_at timestamptz
+);
+
+create index if not exists docs_home_idx on public.docs (home_id);
+create index if not exists docs_search_idx on public.docs using gin (search);
+create index if not exists doc_comments_doc_idx on public.doc_comments (doc_id);
+
+create or replace function public.can_read_doc(target_doc uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+    select exists (
+        select 1 from public.docs
+        where id = target_doc and deleted_at is null and public.is_member(home_id)
+    );
+$$;
+
+create or replace function public.limit_doc_tags()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+    if (
+        select cardinality(array(
+            select unnest(docs.tags)
+            union
+            select doc_tags.tag from public.doc_tags where doc_tags.doc_id = new.doc_id
+            union
+            select new.tag
+        ))
+        from public.docs where docs.id = new.doc_id
+    ) > 10 then
+        raise exception 'TOO_MANY_TAGS';
+    end if;
+    return new;
+end;
+$$;
+
+create or replace trigger limit_doc_tags
+    before insert on public.doc_tags
+    for each row execute function public.limit_doc_tags();
+
+alter table public.doc_libraries enable row level security;
+alter table public.docs enable row level security;
+alter table public.doc_assets enable row level security;
+alter table public.doc_tags enable row level security;
+alter table public.doc_comments enable row level security;
+
+revoke all on public.doc_libraries, public.docs, public.doc_assets,
+    public.doc_tags, public.doc_comments from anon;
+revoke all on public.doc_libraries from authenticated;
+revoke insert, update, delete on public.docs, public.doc_assets from authenticated;
+revoke update on public.doc_tags from authenticated;
+revoke insert, update on public.doc_comments from authenticated;
+grant insert (doc_id, body) on public.doc_comments to authenticated;
+
+drop policy if exists docs_select on public.docs;
+create policy docs_select on public.docs for select to authenticated
+    using (deleted_at is null and public.is_member(home_id));
+
+drop policy if exists doc_assets_select on public.doc_assets;
+create policy doc_assets_select on public.doc_assets for select to authenticated
+    using (public.can_read_doc(doc_id));
+
+drop policy if exists doc_tags_select on public.doc_tags;
+create policy doc_tags_select on public.doc_tags for select to authenticated
+    using (public.can_read_doc(doc_id));
+
+drop policy if exists doc_tags_insert on public.doc_tags;
+create policy doc_tags_insert on public.doc_tags for insert to authenticated
+    with check (public.can_read_doc(doc_id) and created_by = auth.uid());
+
+drop policy if exists doc_tags_delete on public.doc_tags;
+create policy doc_tags_delete on public.doc_tags for delete to authenticated
+    using (public.can_read_doc(doc_id));
+
+drop policy if exists doc_comments_select on public.doc_comments;
+create policy doc_comments_select on public.doc_comments for select to authenticated
+    using (public.can_read_doc(doc_id));
+
+drop policy if exists doc_comments_insert on public.doc_comments;
+create policy doc_comments_insert on public.doc_comments for insert to authenticated
+    with check (public.can_read_doc(doc_id) and author_id = auth.uid());
+
+drop policy if exists doc_comments_delete on public.doc_comments;
+create policy doc_comments_delete on public.doc_comments for delete to authenticated
+    using (author_id = auth.uid());
+
+revoke execute on function public.can_read_doc(uuid) from public, anon;
+revoke execute on function public.limit_doc_tags() from public, anon, authenticated;
+grant execute on function public.can_read_doc(uuid) to authenticated;
+
 notify pgrst, 'reload schema';

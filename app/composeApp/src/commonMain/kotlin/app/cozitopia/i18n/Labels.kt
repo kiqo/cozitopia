@@ -1,5 +1,8 @@
 package app.cozitopia.i18n
 
+import app.cozitopia.domain.CommentStatus
+import app.cozitopia.domain.DocGrouping
+import app.cozitopia.domain.LocationKind
 import app.cozitopia.domain.Ordinal
 import app.cozitopia.domain.RecurrenceUnit
 import app.cozitopia.domain.Role
@@ -33,4 +36,19 @@ fun DayOfWeek.key(): StringKey = when (this) {
     DayOfWeek.FRIDAY -> StringKey.WEEKDAY_FRIDAY
     DayOfWeek.SATURDAY -> StringKey.WEEKDAY_SATURDAY
     DayOfWeek.SUNDAY -> StringKey.WEEKDAY_SUNDAY
+}
+
+fun LocationKind.key(): StringKey = when (this) {
+    LocationKind.INDOOR -> StringKey.LOCATION_INDOOR
+    LocationKind.OUTDOOR -> StringKey.LOCATION_OUTDOOR
+}
+
+fun DocGrouping.key(): StringKey = when (this) {
+    DocGrouping.LOCATION -> StringKey.GROUP_BY_LOCATION
+    DocGrouping.TAG -> StringKey.GROUP_BY_TAG
+}
+
+fun CommentStatus.key(): StringKey = when (this) {
+    CommentStatus.OPEN -> StringKey.COMMENT_OPEN
+    CommentStatus.RESOLVED -> StringKey.COMMENT_RESOLVED
 }

@@ -1,6 +1,7 @@
 package app.cozitopia.data
 
 import app.cozitopia.domain.AssigneeKind
+import app.cozitopia.domain.CommentStatus
 import app.cozitopia.domain.DayWindow
 import app.cozitopia.domain.Recurrence
 import app.cozitopia.domain.Role
@@ -61,6 +62,54 @@ data class InvitationDto(
     val role: Role,
     val homes: HomeNameDto,
 )
+
+@Serializable
+data class DocTagDto(val tag: String)
+
+@Serializable
+data class DocDto(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val lang: String,
+    val locations: List<String>,
+    val tags: List<String>,
+    val author: String,
+    val updated: LocalDate,
+    @SerialName("doc_tags") val docTags: List<DocTagDto> = emptyList(),
+)
+
+@Serializable
+data class DocIdDto(val id: String)
+
+@Serializable
+data class DocBodyDto(val body: String)
+
+@Serializable
+data class DocAssetDto(
+    val name: String,
+    @SerialName("content_type") val contentType: String,
+    @SerialName("data_base64") val dataBase64: String,
+)
+
+@Serializable
+data class AuthorDto(@SerialName("display_name") val displayName: String)
+
+@Serializable
+data class DocCommentDto(
+    val id: String,
+    @SerialName("author_id") val authorId: String,
+    val body: String,
+    val status: CommentStatus,
+    @SerialName("created_at") val createdAt: String,
+    val profiles: AuthorDto? = null,
+)
+
+@Serializable
+data class NewDocTagDto(@SerialName("doc_id") val docId: String, val tag: String)
+
+@Serializable
+data class NewDocCommentDto(@SerialName("doc_id") val docId: String, val body: String)
 
 @Serializable
 data class TaskDto(
