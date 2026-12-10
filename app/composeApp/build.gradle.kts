@@ -84,6 +84,10 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.filekit.dialogs.compose)
                 implementation(libs.lifecycle.viewmodel.compose)
+                implementation(libs.navigationevent.compose)
+                implementation(libs.markdown.renderer.m3)
+                implementation(libs.coil.compose)
+                implementation(libs.coil.svg)
             }
         }
         commonTest.dependencies {

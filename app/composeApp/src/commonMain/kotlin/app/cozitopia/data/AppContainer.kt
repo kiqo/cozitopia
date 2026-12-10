@@ -9,4 +9,5 @@ class AppContainer(client: SupabaseClient) : ViewModel() {
     val profiles = ProfileRepository(client)
     val homes = HomeRepository(client)
     val tasks = TaskRepository(client)
+    val docs = DocRepository(client)
 }

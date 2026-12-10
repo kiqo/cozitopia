@@ -50,7 +50,43 @@ begin
                 and preferred_start_time = '10:00' and latest_end_time = '18:00') = 3,
         'preferences default to Sunday 10:00 to 18:00';
 end;
-$$;
+$;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+    ('00000000-0000-0000-0000-00000000000d', 'dora@example.test', '{"display_name": "Dora"}'),
+    ('00000000-0000-0000-0000-00000000000e', 'emil@example.test', '{"display_name": "Emil"}');
+
+insert into public.homes (id, name, created_by) values
+    ('00000000-0000-0000-0000-0000000000d0', 'Docs Home', '00000000-0000-0000-0000-00000000000d');
+
+insert into public.home_members (home_id, user_id, role) values
+    ('00000000-0000-0000-0000-0000000000d0', '00000000-0000-0000-0000-00000000000d', 'ADMIN'),
+    ('00000000-0000-0000-0000-0000000000d0', '00000000-0000-0000-0000-00000000000e', 'HOMIE');
+
+insert into public.doc_libraries (repo, home_id) values ('cozitopia-docs', '00000000-0000-0000-0000-0000000000d0');
+
+insert into public.docs (
+    id, home_id, number, slug, title, lang, summary, locations, tags, body, author, created, updated, deleted_at
+)
+values
+    ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d0', 1, 'roof-care', 'Roof care', 'en', 'Keep the gutter clean',
+        '{outdoor/roof}', '{roof,winter}', 'Clean the gutter[^1].', 'Dora', '2026-11-01', '2026-11-02', null),
+    ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d0', 2, 'old-boiler', 'Old boiler', 'de', 'Replaced',
+        '{indoor/basement}', '{heating}', 'Gone.', 'Dora', '2025-01-01', '2025-01-01', now()),
+    ('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000d0', 3, 'many-tags', 'Many Tags', 'en', '',
+        '{}', '{t1,t2,t3,t4,t5,t6,t7,t8,t9}', 'Text.', 'Emil', '2026-11-01', '2026-11-01', null);
+
+insert into public.doc_assets (doc_id, name, content_type, data_base64) values
+    ('00000000-0000-0000-0000-0000000000d1', 'mermaid-0.svg', 'image/svg+xml', 'PHN2Zy8+'),
+    ('00000000-0000-0000-0000-0000000000d2', 'mermaid-0.svg', 'image/svg+xml', 'PHN2Zy8+');
+
+insert into public.doc_tags (doc_id, tag, created_by) values
+    ('00000000-0000-0000-0000-0000000000d1', 'gutter', '00000000-0000-0000-0000-00000000000e'),
+    ('00000000-0000-0000-0000-0000000000d2', 'hidden', '00000000-0000-0000-0000-00000000000e');
+
+insert into public.doc_comments (doc_id, author_id, body) values
+    ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000000e', 'Add a photo of the gutter'),
+    ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000000e', 'Comment on a deleted Doc');
 
 set local role authenticated;
 
@@ -215,6 +251,153 @@ begin
     assert (select role from public.home_members
             where user_id = '00000000-0000-0000-0000-00000000000a') = 'HOMIE',
         'admin can demote when another admin remains';
+end;
+$$;
+
+select public.rls_check_login('00000000-0000-0000-0000-00000000000d', 'dora@example.test');
+
+do $$
+declare
+    live_doc uuid := '00000000-0000-0000-0000-0000000000d1';
+    deleted_doc uuid := '00000000-0000-0000-0000-0000000000d2';
+    full_doc uuid := '00000000-0000-0000-0000-0000000000d3';
+    affected bigint;
+begin
+    assert (select count(*) from public.docs) = 2, 'homie reads the live docs of the home';
+    assert not exists (select 1 from public.docs where id = deleted_doc), 'soft-deleted doc is invisible';
+    assert (select count(*) from public.doc_assets) = 1, 'homie reads assets of live docs only';
+    assert (select count(*) from public.doc_tags) = 1, 'homie reads app tags of live docs only';
+    assert (select count(*) from public.doc_comments) = 1, 'homie reads comments of live docs only';
+    assert (select display_name from public.profiles where id = '00000000-0000-0000-0000-00000000000e') = 'Emil',
+        'comment author name is visible';
+    perform public.rls_check_expect('select 1 from public.doc_libraries', 'permission denied for table doc_libraries');
+    perform public.rls_check_expect(
+        format('insert into public.docs (home_id, number, slug, title, lang, summary, locations, tags, body,
+                author, created, updated) values (%L, 9, %L, %L, %L, %L, %L, %L, %L, %L, %L, %L)',
+            '00000000-0000-0000-0000-0000000000d0', 'new', 'New', 'en', '', '{}', '{}', '', 'Dora', '2026-11-01', '2026-11-01'),
+        'permission denied for table docs'
+    );
+    perform public.rls_check_expect(
+        format('update public.docs set title = %L where id = %L', 'Hijacked', live_doc),
+        'permission denied for table docs'
+    );
+    perform public.rls_check_expect(
+        format('delete from public.docs where id = %L', live_doc),
+        'permission denied for table docs'
+    );
+    perform public.rls_check_expect(
+        format('insert into public.doc_assets (doc_id, name, content_type, data_base64) values (%L, %L, %L, %L)',
+            live_doc, 'x.svg', 'image/svg+xml', 'PHN2Zy8+'),
+        'permission denied for table doc_assets'
+    );
+    insert into public.doc_comments (doc_id, body) values (live_doc, 'The ladder is in the shed');
+    assert (select author_id from public.doc_comments where body = 'The ladder is in the shed')
+        = '00000000-0000-0000-0000-00000000000d', 'comment author is the caller';
+    assert (select status from public.doc_comments where body = 'The ladder is in the shed') = 'OPEN',
+        'new comment is open';
+    perform public.rls_check_expect(
+        format('insert into public.doc_comments (doc_id, body, status) values (%L, %L, %L)',
+            live_doc, 'Done', 'RESOLVED'),
+        'permission denied for table doc_comments'
+    );
+    perform public.rls_check_expect(
+        format('update public.doc_comments set status = %L', 'RESOLVED'),
+        'permission denied for table doc_comments'
+    );
+    perform public.rls_check_expect(
+        format('insert into public.doc_comments (doc_id, body) values (%L, %L)', live_doc, ''),
+        'new row for relation "doc_comments" violates check constraint "doc_comments_body_check"'
+    );
+    perform public.rls_check_expect(
+        format('insert into public.doc_comments (doc_id, body) values (%L, %L)', deleted_doc, 'Too late'),
+        'new row violates row-level security policy for table "doc_comments"'
+    );
+    delete from public.doc_comments where body = 'Add a photo of the gutter';
+    get diagnostics affected = row_count;
+    assert affected = 0, 'homie cannot delete another comment';
+    insert into public.doc_tags (doc_id, tag) values (live_doc, 'leaves');
+    assert (select created_by from public.doc_tags where tag = 'leaves') = '00000000-0000-0000-0000-00000000000d',
+        'tag creator is the caller';
+    perform public.rls_check_expect(
+        format('insert into public.doc_tags (doc_id, tag) values (%L, %L)', live_doc, 'Bad Tag'),
+        'new row for relation "doc_tags" violates check constraint "doc_tags_tag_check"'
+    );
+    perform public.rls_check_expect(
+        format('insert into public.doc_tags (doc_id, tag) values (%L, %L)', deleted_doc, 'late'),
+        'new row violates row-level security policy for table "doc_tags"'
+    );
+    insert into public.doc_tags (doc_id, tag) values (full_doc, 't10');
+    insert into public.doc_tags (doc_id, tag) values (full_doc, 't1');
+    assert (select count(*) from public.doc_tags where doc_id = full_doc) = 2,
+        'app tag equal to a git tag does not count twice';
+    perform public.rls_check_expect(
+        format('insert into public.doc_tags (doc_id, tag) values (%L, %L)', full_doc, 't11'),
+        'TOO_MANY_TAGS'
+    );
+end;
+$$;
+
+select public.rls_check_login('00000000-0000-0000-0000-00000000000e', 'emil@example.test');
+
+do $$
+declare
+    affected bigint;
+begin
+    delete from public.doc_comments where body = 'The ladder is in the shed';
+    get diagnostics affected = row_count;
+    assert affected = 0, 'homie cannot delete the comment of another homie';
+    delete from public.doc_comments where body = 'Add a photo of the gutter';
+    get diagnostics affected = row_count;
+    assert affected = 1, 'author deletes own comment';
+    delete from public.doc_tags where tag = 'leaves';
+    get diagnostics affected = row_count;
+    assert affected = 1, 'homie removes an app tag of another homie';
+end;
+$$;
+
+select public.rls_check_login('00000000-0000-0000-0000-00000000000c', 'c@example.test');
+
+do $$
+declare
+    live_doc uuid := '00000000-0000-0000-0000-0000000000d1';
+    affected bigint;
+begin
+    assert (select count(*) from public.docs) = 0, 'stranger sees no docs';
+    assert (select count(*) from public.doc_assets) = 0, 'stranger sees no doc assets';
+    assert (select count(*) from public.doc_tags) = 0, 'stranger sees no doc tags';
+    assert (select count(*) from public.doc_comments) = 0, 'stranger sees no doc comments';
+    perform public.rls_check_expect(
+        format('insert into public.doc_comments (doc_id, body) values (%L, %L)', live_doc, 'Hello'),
+        'new row violates row-level security policy for table "doc_comments"'
+    );
+    perform public.rls_check_expect(
+        format('insert into public.doc_tags (doc_id, tag) values (%L, %L)', live_doc, 'spam'),
+        'new row violates row-level security policy for table "doc_tags"'
+    );
+    delete from public.doc_tags where doc_id = live_doc;
+    get diagnostics affected = row_count;
+    assert affected = 0, 'stranger cannot remove tags';
+end;
+$$;
+
+select public.rls_check_login('00000000-0000-0000-0000-00000000000d', 'dora@example.test');
+
+do $$
+declare
+    affected bigint;
+begin
+    delete from public.home_members where user_id = '00000000-0000-0000-0000-00000000000e';
+    get diagnostics affected = row_count;
+    assert affected = 1, 'admin removes homie from the docs home';
+end;
+$$;
+
+select public.rls_check_login('00000000-0000-0000-0000-00000000000e', 'emil@example.test');
+
+do $$
+begin
+    assert (select count(*) from public.docs) = 0, 'former homie loses access to docs';
+    assert (select count(*) from public.doc_comments) = 0, 'former homie loses access to comments';
 end;
 $$;
 

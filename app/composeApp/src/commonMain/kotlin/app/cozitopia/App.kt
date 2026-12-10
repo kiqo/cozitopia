@@ -47,6 +47,8 @@ import app.cozitopia.ui.calendar.CalendarScreen
 import app.cozitopia.ui.calendar.CalendarViewModel
 import app.cozitopia.ui.checklist.ChecklistScreen
 import app.cozitopia.ui.checklist.ChecklistViewModel
+import app.cozitopia.ui.docs.DocsScreen
+import app.cozitopia.ui.docs.DocsViewModel
 import app.cozitopia.ui.homes.HomesScreen
 import app.cozitopia.ui.homes.HomesViewModel
 import app.cozitopia.ui.members.MembersScreen
@@ -174,6 +176,12 @@ private fun SignedInApp(
                             ChecklistViewModel(homeId, container.homes, container.tasks, container.errors)
                         }
                         ChecklistScreen(checklistViewModel, user.userId) { screen = Screen.CALENDAR }
+                    }
+                    Screen.DOCS -> {
+                        val docsViewModel = viewModel(key = "docs-$homeId") {
+                            DocsViewModel(homeId, container.docs, container.errors)
+                        }
+                        DocsScreen(docsViewModel, user.userId)
                     }
                     else -> {
                         val calendarViewModel = viewModel(key = "calendar-$homeId-${membership.home.name}") {

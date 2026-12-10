@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -58,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -151,7 +154,7 @@ fun CozyShell(
     } else {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            topBar = { PhoneTopBar(homes, language, onLanguageChange) },
+            topBar = { PhoneTopBar(homes, language, onLanguageChange, ProfileEntry(screen == Screen.PROFILE, displayName) { onNavigate(Screen.PROFILE) }) },
             bottomBar = { PhoneNavigation(screen, onNavigate) },
             snackbarHost = { CozySnackbarHost(snackbarHost) },
         ) { padding ->
@@ -363,8 +366,15 @@ private fun HomeMenu(homes: ShellHomes, anchor: @Composable (open: () -> Unit) -
     }
 }
 
+private class ProfileEntry(val selected: Boolean, val displayName: String, val onOpen: () -> Unit)
+
 @Composable
-private fun PhoneTopBar(homes: ShellHomes, language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit) {
+private fun PhoneTopBar(
+    homes: ShellHomes,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+    profile: ProfileEntry,
+) {
     val strings = LocalStrings.current
     Column(
         modifier = Modifier
@@ -376,6 +386,7 @@ private fun PhoneTopBar(homes: ShellHomes, language: AppLanguage, onLanguageChan
         Row(verticalAlignment = Alignment.CenterVertically) {
             Wordmark(Modifier.weight(1f))
             LanguageMenu(language, onLanguageChange)
+            ProfileButton(profile)
         }
         val current = homes.current
         if (current != null) {
@@ -448,9 +459,22 @@ fun LanguageMenu(language: AppLanguage, onLanguageChange: (AppLanguage) -> Unit)
 }
 
 @Composable
+private fun ProfileButton(profile: ProfileEntry) {
+    val label = LocalStrings.current(StringKey.NAV_PROFILE)
+    val tone = if (profile.selected) HomieTones[0] else NeutralTone
+    IconButton(onClick = profile.onOpen, modifier = Modifier.size(MinTouchTarget).semantics { contentDescription = label }) {
+        if (profile.displayName.isBlank()) {
+            Icon(Screen.PROFILE.icon, contentDescription = null, tint = tone.content)
+        } else {
+            InitialAvatar(profile.displayName, tone, size = 34.dp)
+        }
+    }
+}
+
+@Composable
 private fun PhoneNavigation(screen: Screen, onNavigate: (Screen) -> Unit) {
     NavigationBar(containerColor = CreamCard, tonalElevation = 0.dp) {
-        Screen.entries.forEach { entry ->
+        Screen.entries.filter { it.inBottomBar }.forEach { entry ->
             NavigationBarItem(
                 selected = screen == entry,
                 onClick = { onNavigate(entry) },

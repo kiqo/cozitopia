@@ -18,6 +18,9 @@ sealed interface AppError {
             "LAST_ADMIN" to StringKey.ERROR_LAST_ADMIN,
             "INVALID_ROLE" to StringKey.ERROR_INVALID_ROLE,
             "INVALID_EMAIL" to StringKey.ERROR_INVALID_EMAIL,
+            "TOO_MANY_TAGS" to StringKey.ERROR_TOO_MANY_TAGS,
+            "doc_tags_tag_check" to StringKey.ERROR_INVALID_TAG,
+            "doc_comments_body_check" to StringKey.ERROR_COMMENT_LENGTH,
         )
 
         fun from(throwable: Throwable): AppError {

@@ -62,6 +62,10 @@ Then login with this user and password.
 
 `cd app && ./gradlew jvmTest`
 
+### Docs
+
+Docs are markdown files with frontmatter in the private `cozitopia-docs` repository; a sync copies them into Supabase, and the homies of the linked home read them in the Docs screen, add Tags and leave Comments. Install the CLI with `uv tool install ./cli`, then, inside a `cozitopia-docs` checkout with a `secrets.env` that holds `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, run `cozitopia docs link-home <email1> <email2>` once and `cozitopia docs sync` after changes (the repository's GitHub Action syncs on every push to `main`). Read new Comments with `cozitopia comments list`. CLI tests: `cd cli && uv run pytest`.
+
 ### Checklist CSV format
 
 Columns `What, Where, Frequency, Duration, Assignee` with an optional header; comma, semicolon or tab delimiters; several assignees separated by `;`; `Everyone` / `Unassigned` (or their German and French equivalents) for all or nobody. Use "Download template" in the checklist screen for an example, see `ChecklistCsv.TEMPLATE`.
