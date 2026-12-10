@@ -50,7 +50,7 @@ begin
                 and preferred_start_time = '10:00' and latest_end_time = '18:00') = 3,
         'preferences default to Sunday 10:00 to 18:00';
 end;
-$;
+$$;
 
 insert into auth.users (id, email, raw_user_meta_data) values
     ('00000000-0000-0000-0000-00000000000d', 'dora@example.test', '{"display_name": "Dora"}'),
