@@ -131,7 +131,6 @@ fun ChecklistScreen(viewModel: ChecklistViewModel, myUserId: String, onOpenCalen
     val strings = LocalStrings.current
     val state by viewModel.state.collectAsState()
     LaunchedEffect(viewModel) { viewModel.refresh() }
-    var helpExpanded by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(TaskFilter.ALL) }
     var editingId by remember { mutableStateOf<String?>(null) }
     val picker = rememberFilePickerLauncher(type = FileKitType.File("csv")) { file ->
@@ -144,7 +143,6 @@ fun ChecklistScreen(viewModel: ChecklistViewModel, myUserId: String, onOpenCalen
         MenuAction(strings(StringKey.DOWNLOAD_TEMPLATE), onClick = viewModel::downloadTemplate),
         MenuAction(strings(StringKey.UPLOAD_CSV)) { picker.launch() },
         MenuAction(strings(StringKey.EXPORT_CSV), enabled = state.tasks.isNotEmpty(), onClick = viewModel::exportChecklist),
-        MenuAction(strings(StringKey.CHECKLIST_HELP_TOGGLE)) { helpExpanded = !helpExpanded },
     )
 
     ScreenColumn {
@@ -164,16 +162,8 @@ fun ChecklistScreen(viewModel: ChecklistViewModel, myUserId: String, onOpenCalen
         }
         if (state.tasks.isEmpty()) {
             EmptyState(Icons.Outlined.Spa, strings(StringKey.CHECKLIST_EMPTY_TITLE), strings(StringKey.CHECKLIST_EMPTY_BODY)) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SecondaryButton(strings(StringKey.DOWNLOAD_TEMPLATE), viewModel::downloadTemplate)
-                    TertiaryButton(strings(StringKey.CHECKLIST_HELP_TOGGLE), { helpExpanded = !helpExpanded })
-                }
+                SecondaryButton(strings(StringKey.DOWNLOAD_TEMPLATE), viewModel::downloadTemplate)
             }
-            if (helpExpanded) CsvHelp(strings)
             return@ScreenColumn
         }
         WorkloadCard(WorkloadSummary.of(state.tasks, state.homies), myUserId)
@@ -195,7 +185,6 @@ fun ChecklistScreen(viewModel: ChecklistViewModel, myUserId: String, onOpenCalen
                 )
             }
         }
-        if (helpExpanded) CsvHelp(strings)
         if (visibleTasks.isEmpty()) {
             HintText(strings(StringKey.NO_MATCHING_TASKS))
         } else if (wide) {
@@ -224,13 +213,6 @@ fun ChecklistScreen(viewModel: ChecklistViewModel, myUserId: String, onOpenCalen
             },
             dismissButton = { TertiaryButton(strings(StringKey.NO), viewModel::dismissFinished) },
         )
-    }
-}
-
-@Composable
-private fun CsvHelp(strings: Strings) {
-    SectionCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, bordered = false, padding = 20.dp) {
-        Text(strings(StringKey.CHECKLIST_HELP), style = MaterialTheme.typography.bodySmall)
     }
 }
 
